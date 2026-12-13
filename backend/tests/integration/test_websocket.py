@@ -530,9 +530,11 @@ def test_client_state_tracks_inventory_failures_movement_and_reconnect(game_clie
     with game_client.websocket_connect("/ws?username=PanelPlayer") as socket:
         state = socket.receive_json()["state"]
         assert sorted(item["id"] for item in state["visible_objects"]) == ["chest", "torch"]
+        number = state["map"]["rooms"][0]["number"]
+        assert isinstance(number, int) and number > 0
         assert {key: value for key, value in state.items() if key != "visible_objects"} == {"room_id": "town_square", "room_name": "Town Square", "inventory": [],
                          "can_view_all_map_levels": False,
-                         "map": {"rooms": [{"id": "town_square", "name": "Town Square", "building_id": None, "has_up": False, "has_down": False}], "exits": []}}
+                         "map": {"rooms": [{"id": "town_square", "number": number, "name": "Town Square", "building_id": None, "has_up": False, "has_down": False}], "exits": []}}
         socket.send_text("take torch")
         held = socket.receive_json()["state"]
         assert [{"id": item["id"], "name": item["name"]} for item in held["inventory"]] == [{"id": "torch", "name": "torch"}]

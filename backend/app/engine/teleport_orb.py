@@ -4,7 +4,7 @@ from collections import deque
 from typing import Any
 
 from app.domain.player import Player
-from app.domain.room import Room
+from app.domain.room import Room, parse_room_number
 
 
 def _reachable(rooms: dict[str, Room], source: str, destination: str, limit: int) -> bool:
@@ -40,9 +40,13 @@ def use_teleport_orb(
     target = " ".join(destination.casefold().split())
     eligible = [room for room in rooms.values() if not room.conditions.get("teleport_restricted")
                 and (level == 100 or room.id in discovered)]
-    matches = [room for room in eligible if room.id.casefold() == target]
-    if not matches:
-        matches = [room for room in eligible if " ".join(room.name.casefold().split()) == target]
+    number = parse_room_number(target)
+    if number is not None:
+        matches = [room for room in eligible if room.number == number]
+    else:
+        matches = [room for room in eligible if room.id.casefold() == target]
+        if not matches:
+            matches = [room for room in eligible if " ".join(room.name.casefold().split()) == target]
     if not matches:
         return {"success": False, "output": "No available room matches that name or ID."}
     if len(matches) > 1:

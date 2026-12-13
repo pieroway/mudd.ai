@@ -18,6 +18,7 @@ class InventoryEntry(BaseModel):
 class MapRoom(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     id: str
+    number: int
     name: str
     building_id: str | None
     has_up: bool = False

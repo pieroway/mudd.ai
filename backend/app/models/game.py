@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -17,8 +17,13 @@ class BuildingRecord(Base):
 
 class RoomRecord(Base):
     __tablename__ = "rooms"
+    __table_args__ = (
+        UniqueConstraint("number", name="uq_rooms_number"),
+        CheckConstraint("number > 0", name="ck_rooms_number_positive"),
+    )
 
     id: Mapped[str] = mapped_column(String(50), primary_key=True)
+    number: Mapped[int] = mapped_column(Integer, server_default=text("nextval('room_number_seq')"))
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     conditions: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default="{}")

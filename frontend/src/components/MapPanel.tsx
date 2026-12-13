@@ -7,7 +7,7 @@ export { layoutMap } from './mapScene'
 import { ROOM_HEIGHT, ROOM_WIDTH, roomNameLines, type Point } from './mapGeometry'
 
 export interface MapState {
-  rooms: { id: string; name: string; building_id?: string | null; has_up?: boolean; has_down?: boolean }[]
+  rooms: { id: string; name: string; number?: number; building_id?: string | null; has_up?: boolean; has_down?: boolean }[]
   exits: { room_id: string; direction: string; destination_room_id: string }[]
 }
 
@@ -16,6 +16,7 @@ export function isMapState(value: unknown): value is MapState {
   const map = value as Partial<MapState>
   if (!Array.isArray(map.rooms) || !map.rooms.every(room => room
     && typeof room.id === 'string' && typeof room.name === 'string'
+    && (room.number === undefined || Number.isSafeInteger(room.number) && room.number > 0)
     && (room.has_up === undefined || typeof room.has_up === 'boolean')
     && (room.has_down === undefined || typeof room.has_down === 'boolean')
     && (room.building_id === undefined || typeof room.building_id === 'string' || room.building_id === null))) return false
@@ -350,6 +351,7 @@ export default function MapPanel({ state, connected, expanded, onExpand }: {
           </div>
           {selectedRoom && <details className="map-details" key={selectedRoom.id} open={selected !== undefined}>
             <summary>{selectedRoom.name} — {showAllRooms ? 'mapped exits' : 'known exits'}</summary>
+            {selectedRoom.number !== undefined && <p>Room #{selectedRoom.number}</p>}
             <ul>{map.exits.filter(edge => edge.room_id === selectedRoom.id
               && (!showAllRooms || allPositions.has(edge.destination_room_id))).map(edge =>
               <li key={edge.direction}>{edge.direction} → {names.get(edge.destination_room_id)}</li>)}</ul>

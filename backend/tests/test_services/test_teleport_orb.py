@@ -55,16 +55,25 @@ async def test_orbs_use_walkable_range_and_respect_room_restrictions(session_fac
     assert not (await play("use level 1 teleport orb on Orb Loft"))["success"]
 
     assert (await command(game, builder, "/teleport orb_vault"))["success"]
+    builder_map = (await game.client_state("admin")).map
+    assert len({room.number for room in builder_map.rooms}) == len(builder_map.rooms)
+    vault_number = next(room.number for room in builder_map.rooms if room.id == "orb_vault")
     assert (await command(game, builder, "/world restrict-teleport on"))["success"]
     restricted = await play("use level 100 teleport orb on Orb Vault")
     missing = await play("use level 100 teleport orb on Missing Room")
     assert not restricted["success"] and restricted["output"] == missing["output"]
+    restricted_by_number = await play(f"use level 100 teleport orb on #{vault_number}")
+    assert not restricted_by_number["success"] and restricted_by_number["output"] == missing["output"]
     assert (await game.client_state("orb-user")).room_id == "town_square"
     assert not (await play("/world restrict-teleport off"))["success"]
 
     assert (await command(game, builder, "/world restrict-teleport off"))["success"]
-    assert (await play("use level 100 teleport orb on Orb Vault"))["success"]
+    assert (await command(game, builder, "/world rename The Old Orb Vault"))["success"]
+    assert (await command(game, builder, "/teleport town_square"))["success"]
+    assert (await command(game, builder, f"/teleport #{vault_number}"))["success"]
+    assert (await play(f"use level 100 teleport orb on #{vault_number}"))["success"]
     state = await game.client_state("orb-user")
     assert state.room_id == "orb_vault"
-    assert "orb_vault" in {room.id for room in state.map.rooms}
+    vault = next(room for room in state.map.rooms if room.id == "orb_vault")
+    assert (vault.name, vault.number) == ("The Old Orb Vault", vault_number)
     assert len([item for item in state.inventory if "teleport orb" in item.name]) == 2

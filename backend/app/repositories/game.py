@@ -55,7 +55,7 @@ class GameRepository:
             ))).tuples().all())
         rooms = (await self.session.scalars(room_query)).all()
         return MapState(
-            rooms=[MapRoom(id=room.id, name=room.name, building_id=room.building_id,
+            rooms=[MapRoom(id=room.id, number=room.number, name=room.name, building_id=room.building_id,
                            has_up=(room.id, 'up') in vertical, has_down=(room.id, 'down') in vertical)
                    for room in rooms],
             exits=[MapExit(room_id=edge.room_id, direction=edge.direction,
@@ -177,6 +177,7 @@ class GameRepository:
         rooms = {
             record.id: Room(
                 id=record.id,
+                number=record.number,
                 name=record.name,
                 description=record.description,
                 conditions=deepcopy(record.conditions),

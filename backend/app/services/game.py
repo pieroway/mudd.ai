@@ -18,7 +18,7 @@ from app.commands.parser import parse_command
 from app.db import get_session_factory
 from app.domain.player import Player
 from app.domain.client_state import ClientState
-from app.domain.room import Room
+from app.domain.room import Room, parse_room_number
 from app.domain.directions import resolve_direction
 from app.domain.help import format_help, role_help_groups
 from app.engine.executor import execute_command
@@ -347,6 +347,10 @@ class GameService:
     @staticmethod
     async def _teleport_room_matches(session: AsyncSession, destination: str) -> list[tuple[str, str]]:
         columns = select(RoomRecord.id, RoomRecord.name)
+        number = parse_room_number(destination)
+        if number is not None:
+            room = (await session.execute(columns.where(RoomRecord.number == number))).one_or_none()
+            return [(room.id, room.name)] if room is not None else []
         exact = (await session.execute(columns.where(RoomRecord.id == destination))).one_or_none()
         if exact is not None:
             return [(exact.id, exact.name)]

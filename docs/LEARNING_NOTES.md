@@ -69,6 +69,10 @@ concept worth revisiting.
   route by visiting neighboring rooms in order of distance. Stairs count as
   connections, and a closed door can remove a route.
   [Teleport orb rules](../backend/app/engine/teleport_orb.py)
+- **Stable identifiers and readable addresses.** A room keeps its internal ID
+  for database relationships and has a short number for player commands.
+  Renaming the room changes its display name and keeps both identifiers.
+  [Room number migration](../backend/alembic/versions/0024_room_numbers.py)
 
 ## AI integration
 

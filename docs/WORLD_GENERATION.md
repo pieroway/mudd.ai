@@ -206,3 +206,7 @@ Staff can place a fixed-level orb with `/item spawn teleport_orb_1` through
 rooms within the orb's level plus one walkable exits, including stairs.
 Level 100 reaches any unrestricted room by name or ID, including unvisited
 rooms. Successful use keeps the orb in inventory.
+
+Select a visible room on the standard map to see its permanent room number.
+Use the full name or a number such as `#142` with the orb or staff
+`/teleport`. Renaming a room keeps its number.

@@ -1,8 +1,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import re
 from typing import Dict
 from app.domain.door import Door
+
+
+def parse_room_number(destination: str) -> int | None:
+    if not re.fullmatch(r"#[0-9]{1,10}", destination):
+        return None
+    number = int(destination[1:])
+    return number if 0 < number <= 2_147_483_647 else None
 
 
 @dataclass
@@ -15,6 +23,7 @@ class Room:
     doors: dict[str, Door] = field(default_factory=dict)
     conditions: dict = field(default_factory=dict)
     hidden_doors: dict[str, Door] = field(default_factory=dict)
+    number: int | None = None
 
     def look(self, items_in_room: list[str] | None = None) -> str:
         """Return a human-readable description for the room, including items."""

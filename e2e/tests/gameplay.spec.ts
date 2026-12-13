@@ -17,6 +17,7 @@ test('map discovers rooms, persists visits, and supports desktop and mobile cont
   await expect(panel.getByRole('button', { name: 'Forest, you are here' })).toBeVisible()
   await panel.locator('svg').press('ArrowDown')
   await panel.getByRole('button', { name: 'Town Square', exact: true }).click()
+  await expect(panel.getByText(/^Room #[1-9]\d*$/)).toBeVisible()
   await expect(panel).toContainText('north → Forest')
   await expect(panel).not.toContainText('Inn')
   await page.reload()
