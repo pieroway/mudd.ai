@@ -19,7 +19,7 @@ def parse_command(raw: str):
         return {"action": "teleport", "destination": destination}
     if command == "/rail":
         return {"action": "rail", "arguments": parts[1:]}
-    if command in {"/role", "/mod"}:
+    if command in {"/role", "/mod", "/orb"}:
         try:
             arguments = shlex.split(text)[1:]
         except ValueError:

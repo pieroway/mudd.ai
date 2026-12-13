@@ -9,6 +9,7 @@ export interface ItemView {
   visible_state?: string[]
   actions?: string[]
   contents?: ItemView[]
+  glow_color?: string
 }
 
 export interface ClientState {
@@ -27,6 +28,7 @@ function isItemView(value: unknown, depth = 0): value is ItemView {
     && (item.description === undefined || typeof item.description === 'string')
     && (item.quantity === undefined || Number.isInteger(item.quantity) && item.quantity > 0)
     && (item.location === undefined || typeof item.location === 'string')
+    && (item.glow_color === undefined || typeof item.glow_color === 'string' && /^#[0-9a-f]{6}$/i.test(item.glow_color))
     && [item.visible_state, item.actions].every(values => values === undefined
       || Array.isArray(values) && values.every(value => typeof value === 'string'))
     && (item.contents === undefined || Array.isArray(item.contents)
@@ -46,6 +48,7 @@ export function isClientState(value: unknown): value is ClientState {
 
 function ItemList({ items }: { items: ItemView[] }) {
   return <ul>{items.map(item => <li key={item.id} title={item.actions?.join(', ')}>
+    {item.glow_color && <span className="orb-glow" style={{ color: item.glow_color }} aria-hidden="true">● </span>}
     {item.quantity && item.quantity > 1 ? `${item.quantity} × ` : ''}{item.name}
     {inventoryDetails(item)}
     {Boolean(item.contents?.length) && <ItemList items={item.contents!} />}

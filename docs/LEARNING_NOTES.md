@@ -73,6 +73,10 @@ concept worth revisiting.
   for database relationships and has a short number for player commands.
   Renaming the room changes its display name and keeps both identifiers.
   [Room number migration](../backend/alembic/versions/0024_room_numbers.py)
+- **Durable timers.** An orb saves its ready time as a UTC timestamp.
+  A cooldown keeps running through restarts and follows the item when it
+  changes owners. A new use doubles the duration until the idle reset applies.
+  [Orb cooldown rules](../backend/app/domain/orb.py)
 
 ## AI integration
 

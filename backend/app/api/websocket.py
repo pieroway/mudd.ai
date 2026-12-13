@@ -127,6 +127,12 @@ async def websocket_endpoint(websocket: WebSocket):
     async def still_authorized() -> bool:
         return await resolve_session(auth_token) == identity
 
+    async def announce_orb(text: str) -> bool:
+        if not await _send_json(websocket, {"type": "system", "text": text}):
+            return False
+        await asyncio.sleep(0.7)
+        return await still_authorized()
+
     try:
         try:
             player = await game_service.connect_player(
@@ -205,6 +211,7 @@ async def websocket_endpoint(websocket: WebSocket):
                     data,
                     authorization_check=still_authorized,
                     account_id=identity.account_id,
+                    announce_orb=announce_orb,
                 )
                 events = result.pop("events", [])
                 narration_request = result.pop("_narration_request", None)

@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.item import Item
+from app.domain.orb import orb_color
 from app.domain.item_template import ItemTemplate
 from app.domain.item_context import visible, describe, suggested_actions, state_words
 from app.domain.client_state import ClientState, InventoryEntry, MapState, MapRoom, MapExit
@@ -70,7 +71,9 @@ class GameRepository:
         items: dict[str, Item] = world['items']  # type: ignore[assignment]
 
         def entry(item: Item, depth: int = 0) -> InventoryEntry:
+            teleport = item.capabilities.get("teleport")
             return InventoryEntry(id=item.id, name=item.name, description=describe(item, player, world, 'inventory'),
+                glow_color=orb_color(teleport["level"]) if teleport else None,
                 quantity=item.quantity, location=item.relationships.get('slot') or item.relationships.get('placement') or
                 ('inventory' if item.owned_by else 'room'), visible_state=state_words(item), actions=suggested_actions(item),
                 contents=[entry(child, depth + 1) for child in sorted(items.values(), key=lambda obj: obj.id)

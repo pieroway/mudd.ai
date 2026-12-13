@@ -72,6 +72,8 @@ async def execute(factory, player_id, account_id, arguments, authorized) -> dict
             rooms: dict[str, Room] = world["rooms"]  # type: ignore[assignment]
             if operation == "spawn" and 2 <= len(arguments) <= 4:
                 template = CATALOGUE[arguments[1]]
+                if "teleport" in template.capabilities:
+                    raise ValueError("New teleport orbs are distributed through /orb grant.")
                 quantity = int(arguments[2]) if len(arguments) >= 3 else 1
                 if quantity > 1000000 or quantity > 1 and not template.stackable:
                     raise ValueError("This template cannot have that quantity.")

@@ -110,6 +110,7 @@
 .context-panel ul { list-style: none; }
 .context-panel li { padding: calc(0.65rem * var(--ui-spacing)) 0; border-bottom: 1px solid var(--border-color); }
 #inventory-panel li { padding: 0; line-height: normal; }
+.orb-glow { text-shadow: 0 0 0.35em currentColor; }
 #inventory-panel ul ul { padding-left: calc(1rem * var(--ui-spacing)); }
 .panel-hint { margin-top: calc(1.5rem * var(--ui-spacing)); font-size: 0.8rem; }
 .command-prompt { flex-shrink: 0; }

@@ -216,6 +216,11 @@ def role_help_groups(*, admin: bool, creator: bool, moderator: bool, god: bool) 
             ("/teleport <room> --with <player>, <player>",
              "Bring players from your room. Use double quotes around names containing commas."),
         )))
+    if god or admin or creator or moderator:
+        orb_entries = [("/orb give <player> <level> <count>", "Give carried orbs to a lower-ranked player.")]
+        if god:
+            orb_entries.append(("/orb grant <admin> <level> <count>", "Create teleport orbs for an admin."))
+        definitions.append(("TELEPORT ORBS", tuple(orb_entries)))
     if moderator:
         definitions.append(("MODERATION", (
             ("/mod warn <player> <message>", "Send a private warning."),

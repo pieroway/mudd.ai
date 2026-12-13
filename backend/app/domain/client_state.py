@@ -12,6 +12,7 @@ class InventoryEntry(BaseModel):
     location: str = 'inventory'
     visible_state: list[str] = Field(default_factory=list)
     actions: list[str] = Field(default_factory=list)
+    glow_color: str | None = Field(default=None, exclude_if=lambda value: value is None)
     contents: list['InventoryEntry'] = Field(default_factory=list)
 
 

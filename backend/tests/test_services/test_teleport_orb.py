@@ -1,12 +1,29 @@
-from sqlalchemy import update
+from datetime import datetime, timedelta, timezone
 
-from app.models import ExitRecord, RoomRecord
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+from app.db import engine
+from app.domain.catalogue import CATALOGUE
+from app.domain.item import Item
+from app.domain.orb import orb_color, orb_cooldown, start_orb_cooldown
+from app.models import ExitRecord, ItemRecord, RoomRecord
 from app.models.game import DoorRecord
 from app.services.auth import register_account
+from app.services.game import GameService
+from app.services.roles import bootstrap_god, change_role
 from tests.test_services.test_world_generation import command, connect
 
 
-async def test_orbs_use_walkable_range_and_respect_room_restrictions(session_factory):
+async def test_orbs_use_walkable_range_and_respect_room_restrictions(session_factory, monkeypatch):
+    now = datetime(2026, 12, 12, tzinfo=timezone.utc)
+
+    class Clock:
+        @staticmethod
+        def now(_timezone):
+            return now
+
+    monkeypatch.setattr("app.services.game.datetime", Clock)
     async with session_factory() as session, session.begin():
         session.add_all([
             RoomRecord(id=room_id, name=name, description="A test room.")
@@ -27,11 +44,15 @@ async def test_orbs_use_walkable_range_and_respect_room_restrictions(session_fac
                 ExitRecord(room_id=source, direction="up", destination_room_id=destination, door_id=door_id),
                 ExitRecord(room_id=destination, direction="down", destination_room_id=source, door_id=door_id),
             ])
+        session.add_all([
+            ItemRecord(id=f"test_orb_{level}", name=f"level {level} teleport orb", description="A crystal orb.",
+                       room_id="town_square", template_id=f"teleport_orb_{level}", can_use=True)
+            for level in (1, 100)
+        ])
 
     game, _, builder = await connect(session_factory)
     assert (await command(game, builder, "/teleport town_square"))["success"]
-    for level in (1, 100):
-        assert (await command(game, builder, f"/item spawn teleport_orb_{level}"))["success"]
+    assert not (await command(game, builder, "/item spawn teleport_orb_1"))["success"]
     player = await register_account("Orb User", "Password1!")
     await game.connect_player("orb-user", player.username, player_id=player.player_id)
 
@@ -46,9 +67,20 @@ async def test_orbs_use_walkable_range_and_respect_room_restrictions(session_fac
     for direction in ("up", "up", "up", "down", "down", "down"):
         assert (await play(direction))["success"]
     assert not (await play("use level 1 teleport orb on Orb Roof"))["success"]
-    assert (await play("use level 1 teleport orb on Orb Loft"))["success"]
+    async def announce(text):
+        assert "pulse quickens" in text
+        assert (await game.client_state("orb-user")).room_id == "town_square"
+        return True
+
+    result = await game.execute("orb-user", "use level 1 teleport orb on Orb Loft",
+                                account_id=player.account_id, announce_orb=announce)
+    assert result["success"] and "fades to a steady" in result["output"]
     assert (await game.client_state("orb-user")).room_id == "orb_loft"
+    assert "60 seconds" in (await play("use level 1 teleport orb on Town Square"))["output"]
+    now += timedelta(seconds=60)
     assert (await play("use level 1 teleport orb on Town Square"))["success"]
+    assert "120 seconds" in (await play("use level 1 teleport orb on Orb Loft"))["output"]
+    now += timedelta(seconds=120)
 
     async with session_factory() as session, session.begin():
         await session.execute(update(DoorRecord).where(DoorRecord.id == "orb_door").values(is_open=False))
@@ -77,3 +109,55 @@ async def test_orbs_use_walkable_range_and_respect_room_restrictions(session_fac
     vault = next(room for room in state.map.rooms if room.id == "orb_vault")
     assert (vault.name, vault.number) == ("The Old Orb Vault", vault_number)
     assert len([item for item in state.inventory if "teleport orb" in item.name]) == 2
+
+
+def test_orb_cooldown_resets_after_a_full_idle_day_and_levels_have_distinct_colors():
+    orb = Item.from_template("orb", CATALOGUE["teleport_orb_100"], owned_by="player")
+    now = datetime(2026, 12, 12, tzinfo=timezone.utc)
+    assert orb_cooldown(orb, 100, now) == (0, 5)
+    start_orb_cooldown(orb, now, 5)
+    assert orb_cooldown(orb, 100, now + timedelta(days=1)) == (0, 10)
+    assert orb_cooldown(orb, 100, now + timedelta(days=1, seconds=5)) == (0, 5)
+    assert len({orb_color(level) for level in range(1, 101)}) == 100
+
+
+async def test_god_grants_and_roles_transfer_only_existing_stock_downward():
+    god = await register_account("Alan", "Password1!")
+    admin = await register_account("Rob", "Password1!")
+    creator = await register_account("World Creator", "Password1!")
+    player = await register_account("Regular", "Password1!")
+    async with engine.connect() as connection, connection.begin() as transaction:
+        factory = async_sessionmaker(connection, expire_on_commit=False, join_transaction_mode="create_savepoint")
+        await bootstrap_god(factory)
+        await change_role(factory, god.account_id, admin.username, "admin", True)
+        await change_role(factory, admin.account_id, creator.username, "creator", True)
+        game = GameService(factory)
+        for identity in (god, admin, creator, player):
+            await game.connect_player(identity.username, identity.username, player_id=identity.player_id)
+
+        async def play(identity, text):
+            return await game.execute(identity.username, text, account_id=identity.account_id)
+
+        assert not (await play(admin, '/orb grant "World Creator" 50 10'))["success"]
+        assert not (await play(god, '/orb grant "World Creator" 50 10'))["success"]
+        assert (await play(god, "/orb grant Rob 50 10"))["success"]
+        assert len((await game.client_state("Rob")).inventory) == 10
+        assert (await play(admin, 'use level 50 teleport orb on Town Square'))["success"]
+        assert (await play(admin, 'use level 50 teleport orb on Town Square'))["success"]
+        assert not (await play(admin, '/orb give "World Creator" 50 11'))["success"]
+        assert (await play(admin, '/orb give "World Creator" 50 2'))["success"]
+        assert not (await play(creator, "/orb give Rob 50 1"))["success"]
+        assert (await play(creator, "/orb give Regular 50 1"))["success"]
+        assert not (await play(player, "/orb give Rob 50 1"))["success"]
+        assert not (await play(player, "give level 50 teleport orb to Rob"))["success"]
+        assert (await play(player, "use level 50 teleport orb on Town Square"))["success"]
+        assert not (await play(player, "use level 50 teleport orb on Town Square"))["success"]
+        assert (await play(player, "drop level 50 teleport orb"))["success"]
+        visible = (await game.client_state("World Creator")).visible_objects
+        dropped = next(item for item in visible if item.name == "level 50 teleport orb")
+        assert dropped.glow_color == orb_color(50)
+        assert (await play(creator, f"take {dropped.id}"))["success"]
+        assert len((await game.client_state("World Creator")).inventory) == 2
+        assert (await play(creator, "use level 50 teleport orb on Town Square"))["success"]
+        assert "will be ready" in (await play(creator, "use level 50 teleport orb on Town Square"))["output"]
+        await transaction.rollback()

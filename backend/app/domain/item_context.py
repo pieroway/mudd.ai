@@ -92,6 +92,16 @@ def find_item(target, player, world, *, owned=False, room_only=False):
         return identifiers[0]
     exact = [item for item in matches if target == item.name.casefold()]
     selected = exact or matches
+    if len(selected) > 1 and selected[0].has_capability("teleport") and all(
+        item.template_id == selected[0].template_id for item in selected
+    ):
+        from app.domain.orb import orb_cooldown
+        now = world.get("orb_now")
+        if now is not None and not world.get("orb_cooldown_exempt"):
+            return min(selected, key=lambda orb: (
+                orb_cooldown(orb, orb.capabilities["teleport"]["level"], now)[0], orb.id
+            ))
+        return min(selected, key=lambda orb: orb.id)
     return selected[0] if len(selected) == 1 else None
 
 
@@ -120,6 +130,9 @@ def volume(item):
 
 def state_words(item):
     words = []
+    if item.has_capability("teleport"):
+        from app.domain.orb import orb_glow
+        words.append(f"glowing steady {orb_glow(item.capabilities['teleport']['level'])}")
     if item.can_open:
         words.append("open" if item.is_open else "closed")
     for key, adjective in [

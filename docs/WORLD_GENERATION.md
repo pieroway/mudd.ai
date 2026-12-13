@@ -200,8 +200,13 @@ God, admins, and creators can run `/world restrict-teleport on` in a room
 to block incoming Teleport Orb travel at all levels. Use
 `/world restrict-teleport off` to lift the restriction.
 
-Staff can place a fixed-level orb with `/item spawn teleport_orb_1` through
-`/item spawn teleport_orb_100`. A player carrying one can use
+God can create a batch of fixed-level orbs for an admin with
+`/orb grant Rob 50 10`. Use `/orb give <player> <level> <count>` to transfer
+orbs you already carry to a lower-ranked player. The order is God, Admin,
+Creator, Moderator, then Player. Quote usernames containing spaces. Anyone
+can drop an orb or pick one up.
+
+A player carrying an orb can use
 `use level 1 teleport orb on Old Cedar Grove`. Levels 1–99 reach visited
 rooms within the orb's level plus one walkable exits, including stairs.
 Level 100 reaches any unrestricted room by name or ID, including unvisited
@@ -210,3 +215,10 @@ rooms. Successful use keeps the orb in inventory.
 Select a visible room on the standard map to see its permanent room number.
 Use the full name or a number such as `#142` with the orb or staff
 `/teleport`. Renaming a room keeps its number.
+
+Orbs glow green at levels 1–24, blue at 25–49, violet at 50–74, amber at 75–99,
+and white-gold at 100. They pulse before travel and return to a steady glow on
+arrival. The first cooldown ranges from 60 seconds at level 1 to 5 seconds at
+level 100. Each successful use doubles the next cooldown. Leave the orb ready
+and unused for 24 hours to reset it. The timer follows the orb through gifts
+and drops. God and admins bypass the cooldown without advancing it.

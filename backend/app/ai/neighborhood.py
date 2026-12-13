@@ -55,6 +55,8 @@ class ObjectDraft(NamedDraft):
             if self.template_id not in CATALOGUE:
                 raise ValueError('Generated objects must use registered templates')
             template = CATALOGUE[self.template_id]
+            if "teleport" in template.capabilities:
+                raise ValueError("Teleport orbs must be granted by God.")
             if self.kind == 'portable' and not template.physical.portable:
                 raise ValueError('Large objects cannot be generated as portable items')
             if self.kind == 'container' and 'container' not in template.capabilities:

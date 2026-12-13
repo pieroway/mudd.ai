@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import csv
 import re
+from datetime import datetime, timezone
 from secrets import choice
 from typing import Any
 from collections.abc import Awaitable, Callable
@@ -27,13 +28,14 @@ from app.repositories.game import GameRepository
 from app.repositories.world_proposals import WorldProposalRepository
 from app.services.ai_usage import reserve_attempt, usage_status
 from app.services.ai_credits import grant_credits
-from app.models import AccountRecord, PlayerRecord, RoomRecord
+from app.models import AccountRecord, ItemRecord, PlayerRecord, RoomRecord
 from app.services.ai_preferences import configure_narration, narration_allowed
 from app.services.moderation import moderate
 from app.services.roles import role_command
 from app.repositories.npc import NPCRepository
 from app.services.npc import NPCService
 from app.services.world_generation import WorldGenerationService
+from app.services.orbs import distribute_orbs
 
 
 class UsernameInUseError(ValueError):
@@ -136,6 +138,7 @@ class GameService:
         *,
         authorization_check: Callable[[], Awaitable[bool]] | None = None,
         account_id: str | None = None,
+        announce_orb: Callable[[str], Awaitable[bool]] | None = None,
     ) -> dict[str, Any]:
         player_id = self._session_players.get(session_id)
         if player_id is None:
@@ -143,6 +146,22 @@ class GameService:
 
         command = parse_command(raw_command)
         command_source = "classic"
+        if command.get("action") == "orb":
+            async def may_distribute() -> bool:
+                return self._session_players.get(session_id) == player_id and (
+                    authorization_check is None or await authorization_check()
+                )
+
+            async with self._command_lock:
+                result = await distribute_orbs(
+                    self.session_factory, account_id, player_id, command["arguments"], may_distribute
+                )
+            recipient = result.pop("_orb_recipient", None)
+            notice = result.pop("_orb_notice", None)
+            if recipient and notice:
+                result["events"] = [{"session_id": sid, "text": notice}
+                                    for sid, pid in self._session_players.items() if pid == recipient]
+            return {**result, "metadata": {"command_source": command_source}}
         if command.get("action") == "teleport":
             async with self._command_lock, self._connection_lock:
                 result = await self._teleport(session_id, player_id, account_id,
@@ -252,6 +271,16 @@ class GameService:
                     "metadata": {"command_source": command_source},
                 }
             command = validated.command.model_dump(exclude_none=True)
+        if announce_orb is not None and command.get("action") == "interact":
+            if authorization_check is None or await authorization_check():
+                async with self._command_lock:
+                    preview = await self._execute_locked(
+                        session_id, player_id, command, account_id=account_id, orb_preview=True,
+                    )
+                if activation := preview.get("_orb_activation"):
+                    if not await announce_orb(activation):
+                        return {"success": False, "output": "The orb settles without moving you."}
+                    command = {**command, "tool": preview["_orb_id"], "_orb_source": preview["_orb_source"]}
         async with self._command_lock:
             if authorization_check is not None and not await authorization_check():
                 return {
@@ -265,6 +294,10 @@ class GameService:
             result = await self._execute_locked(
                 session_id, player_id, command, narrate=narrate, account_id=account_id
             )
+        activation = result.pop("_orb_activation", None)
+        result.pop("_orb_id", None)
+        if activation and "_orb_source" not in command:
+            result["output"] = f"{activation}\n{result['output']}"
         result["metadata"] = {"command_source": command_source}
         if command.get("action") == "help" and account_id is not None:
             async with self.session_factory() as session:
@@ -360,7 +393,7 @@ class GameService:
 
     async def _execute_locked(
         self, session_id: str, player_id: str, command: dict[str, Any], *,
-        narrate: bool = False, account_id: str | None = None,
+        narrate: bool = False, account_id: str | None = None, orb_preview: bool = False,
     ) -> dict[str, Any]:
         active_sessions = dict(self._session_players)
         active_player_ids = list(active_sessions.values())
@@ -397,6 +430,10 @@ class GameService:
             async with session.begin():
                 repository = GameRepository(session)
                 player_record = await repository.load_player_for_update(player_id)
+                if orb_preview and not await session.scalar(select(ItemRecord.id).where(
+                    ItemRecord.owner_id == player_id, ItemRecord.template_id.like("teleport_orb_%")
+                ).limit(1)):
+                    return {}
                 world, player = await repository.load_world(player_record, lock_items=lock_items)
                 if command.get("action") == "move":
                     command = {**command, "direction": resolve_direction(
@@ -414,7 +451,17 @@ class GameService:
                     )
                 if command.get("action") == "interact":
                     world["discovered_room_ids"] = await repository.discovered_room_ids(player_id)
+                    account = await session.get(AccountRecord, account_id) if account_id else None
+                    world["orb_now"] = datetime.now(timezone.utc)
+                    world["orb_cooldown_exempt"] = bool(
+                        account and account.player_id == player_id and (account.is_god or account.is_admin)
+                    )
+                source = player.current_room_id
+                if command.get("_orb_source", source) != source:
+                    return {"success": False, "output": "The orb settles without moving you."}
                 result: dict[str, Any] = execute_command(command, player, world)
+                if "_orb_source" in command and "_orb_activation" not in result and result["success"]:
+                    return {"success": False, "output": "The orb settles without moving you."}
                 if result.get('success') and lock_items:
                     from app.domain.item_dependencies import validate_world_dependencies
                     try:
@@ -424,6 +471,8 @@ class GameService:
                     except ValueError:
                         result = {'success': False, 'output': 'That would leave a required lock or key inaccessible. No changes were made.'}
                         world, player = await repository.load_world(player_record)
+                if orb_preview:
+                    return {**result, "_orb_source": source}
                 door_rooms = result.pop('_door_rooms', None)
                 door_notice = result.pop('_door_notice', None)
                 if door_rooms:

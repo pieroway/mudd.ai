@@ -2,6 +2,7 @@ from __future__ import annotations
 from app.domain.directions import HORIZONTAL, resolve_direction
 from app.domain.help import format_help, player_help_groups
 from app.domain.item_context import find_item, visible, has_light
+from app.domain.orb import orb_cooldown, orb_glow, start_orb_cooldown
 from app.engine.item_rules import execute_item_command
 from app.engine.rail import execute_rail, rail_description
 from app.engine.teleport_orb import use_teleport_orb
@@ -89,13 +90,34 @@ def execute_command(command, player, world):
         return execute_rail(command.get("arguments", []), player, world)
     if action in {"use", "interact"}:
         target = command.get("tool" if action == "interact" else "target")
-        orb = _find_item(world["items"], target, player, owned_only=True, world=world)
+        orb = find_item(target, player, world, owned=True)
         if orb is not None and orb.id in player.inventory and orb.has_capability("teleport"):
-            return use_teleport_orb(
+            level = orb.capabilities["teleport"]["level"]
+            now = world.get("orb_now")
+            track_cooldown = now is not None and not world.get("orb_cooldown_exempt", False)
+            if track_cooldown:
+                remaining, seconds = orb_cooldown(orb, level, now)
+                if remaining:
+                    return {"success": False, "output": f"The orb will be ready in {remaining} seconds."}
+            result = use_teleport_orb(
                 player, world["rooms"], world.get("discovered_room_ids", set()),
-                orb.capabilities["teleport"]["level"],
+                level,
                 command.get("target") if action == "interact" else None,
             )
+            if result["success"]:
+                if track_cooldown:
+                    start_orb_cooldown(orb, now, seconds)
+                glow = orb_glow(level)
+                result["_orb_activation"] = f"{glow.capitalize()} light floods the orb. Its pulse quickens."
+                result["_orb_id"] = orb.id
+                result["output"] += f" The orb fades to a steady {glow} glow."
+            return result
+    if action in {"give", "drop"}:
+        item = find_item(command.get("target"), player, world, owned=True)
+        if item is not None and item.has_capability("teleport"):
+            if action == "give":
+                return {"success": False, "output": "Use /orb give <player> <level> <count> to give teleport orbs."}
+            command = {**command, "target": item.id}
     if action in {"unlock", "pry"}:
         door_result = _door_command(command, player, world, room)
         if door_result is not None:

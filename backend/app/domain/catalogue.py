@@ -406,7 +406,7 @@ def build_catalogue() -> ItemTemplateRegistry:
             "aliases": ["teleport orb"],
             "categories": ["magic"],
             "description": {"short": f"a level {level} teleport orb",
-                            "examine": f"This level {level} teleport orb reaches {reach}."},
+                            "examine": f"A clear crystal sphere holds a filament of light. It reaches {reach}."},
             "material": "crystal",
             "physical": {"weight_kg": 1, "size": "small", "portable": True},
             "capabilities": {"takeable": {}, "droppable": {}, "usable": {}, "teleport": {"level": level}},
