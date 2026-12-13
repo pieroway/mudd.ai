@@ -389,12 +389,13 @@ export default function MapPanel({ state, connected, expanded, onExpand, onTelep
                 setRoomMenu(undefined)
                 menuRoomRef.current?.focus()
               }}>
+              <div className="map-room-menu-heading" aria-hidden="true">Actions</div>
               <button type="button" role="menuitem" onClick={() => {
                 const { id, number } = roomMenu.room
                 setRoomMenu(undefined)
                 menuRoomRef.current?.focus()
                 onTeleport?.(number === undefined ? id : `#${number}`)
-              }}>Teleport here</button>
+              }}>Teleport Here</button>
             </div>}
             {activeDepth !== 0 && <div className="map-level-indicator">
               <span role="status">Viewing level {activeDepth > 0 ? '+' : ''}{activeDepth}</span>
