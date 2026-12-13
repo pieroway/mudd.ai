@@ -4,15 +4,44 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.db import engine
+from app.db.seed import seed_world
 from app.domain.catalogue import CATALOGUE
 from app.domain.item import Item
 from app.domain.orb import orb_color, orb_cooldown, start_orb_cooldown
-from app.models import ExitRecord, ItemRecord, RoomRecord
+from app.models import ExitRecord, ItemRecord, ItemTemplateRecord, RoomRecord
 from app.models.game import DoorRecord
 from app.services.auth import register_account
 from app.services.game import GameService
 from app.services.roles import bootstrap_god, change_role
 from tests.test_services.test_world_generation import command, connect
+
+
+async def test_regular_player_can_pick_up_an_existing_dropped_orb_after_startup(session_factory):
+    async with session_factory() as session, session.begin():
+        template = await session.get(ItemTemplateRecord, "teleport_orb_40")
+        assert template is not None
+        template.capabilities = {"usable": {}, "teleport": {"level": 40}}
+        session.add(ItemRecord(
+            id="dropped-orb", name="level 40 teleport orb", description="A crystal orb.",
+            template_id=template.id, room_id="town_square", portable=True, can_use=True,
+        ))
+        await session.flush()
+        await seed_world(session)
+
+    player = await register_account("Orb Finder", "Password1!")
+    game = GameService(session_factory)
+    await game.connect_player("finder", player.username, player_id=player.player_id)
+    for verb in ("take", "drop", "take"):
+        result = await game.execute(
+            "finder", f"{verb} level 40 teleport orb", account_id=player.account_id,
+        )
+        assert result["success"], result["output"]
+    assert (await game.client_state("finder")).inventory[0].id == "dropped-orb"
+    help_result = await game.execute("finder", "help", account_id=player.account_id)
+    assert "use level 40 teleport orb on Town Square" in help_result["output"]
+    use = await game.execute("finder", "use level 40 teleport orb", account_id=player.account_id)
+    assert not use["success"]
+    assert use["output"] == "Use: use level 40 teleport orb on <room name or #number>"
 
 
 async def test_orbs_use_walkable_range_and_respect_room_restrictions(session_factory, monkeypatch):

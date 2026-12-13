@@ -64,6 +64,10 @@ concept worth revisiting.
   An instance has its own identity, location, and state. Two items made from
   one template can wear out independently. [Item templates](../backend/app/domain/item_template.py) ·
   [Persistence models](../backend/app/models/game.py)
+- **Template upgrades.** Fresh databases receive the current catalogue.
+  When a capability changes, test an existing saved template too. An upgrade
+  can add missing capabilities while preserving each item's location and state.
+  [World seeding](../backend/app/db/seed.py)
 - **Map state and map display.** The server decides which room data the browser
   can receive. The browser uses the room connections to place boxes, show
   floors, and zoom. Viewing an unvisited room in the privileged map leaves the

@@ -1,3 +1,5 @@
+from sqlalchemy import literal, or_, update
+from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import ExitRecord, ItemRecord, RoomRecord
@@ -7,7 +9,6 @@ from app.models.npc import NPCRecord
 from app.models.game import BuildingRecord
 from app.models import ItemTemplateRecord
 from app.domain.catalogue import CATALOGUE
-from sqlalchemy.dialects.postgresql import insert
 
 
 async def seed_world(session: AsyncSession) -> None:
@@ -23,6 +24,23 @@ async def seed_world(session: AsyncSession) -> None:
          'equipment_slots': list(template.equipment_slots), 'stackable': template.stackable,
          'attributes': template.attributes} for template in CATALOGUE.values()
     ]).on_conflict_do_nothing(index_elements=['id']))
+
+    # Existing orb templates can predate the pickup and drop capabilities.
+    orb_template_ids = [
+        template.template_id for template in CATALOGUE.values()
+        if "teleport" in template.capabilities
+    ]
+    capabilities = ItemTemplateRecord.capabilities
+    orb_capability_defaults = literal({"takeable": {}, "droppable": {}}, type_=JSONB)
+    await session.execute(
+        update(ItemTemplateRecord)
+        .where(
+            ItemTemplateRecord.id.in_(orb_template_ids),
+            or_(~capabilities.has_key("takeable"), ~capabilities.has_key("droppable")),
+        )
+        .values(capabilities=orb_capability_defaults.concat(capabilities))
+        .execution_options(synchronize_session=False)
+    )
 
     for building_id, name in [('inn', 'Inn'), ('blacksmith', 'Blacksmith')]:
         if await session.get(BuildingRecord, building_id) is None:

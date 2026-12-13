@@ -92,6 +92,12 @@ def execute_command(command, player, world):
         target = command.get("tool" if action == "interact" else "target")
         orb = find_item(target, player, world, owned=True)
         if orb is not None and orb.id in player.inventory and orb.has_capability("teleport"):
+            destination = command.get("target") if action == "interact" else None
+            if not destination:
+                return {
+                    "success": False,
+                    "output": f"Use: use {orb.name} on <room name or #number>",
+                }
             level = orb.capabilities["teleport"]["level"]
             now = world.get("orb_now")
             track_cooldown = now is not None and not world.get("orb_cooldown_exempt", False)
@@ -101,8 +107,7 @@ def execute_command(command, player, world):
                     return {"success": False, "output": f"The orb will be ready in {remaining} seconds."}
             result = use_teleport_orb(
                 player, world["rooms"], world.get("discovered_room_ids", set()),
-                level,
-                command.get("target") if action == "interact" else None,
+                level, destination,
             )
             if result["success"]:
                 if track_cooldown:

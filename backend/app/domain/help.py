@@ -86,6 +86,10 @@ _BASE_HELP: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
             ("use <item>", "Use a carried item."),
             ("use <tool> on <target>", "Use a carried tool on a world object."),
             (
+                "use level <level> teleport orb on <room name or #number>",
+                "Teleport with a carried orb. Example: use level 40 teleport orb on Town Square.",
+            ),
+            (
                 "extinguish / douse <item>",
                 "Extinguish a carried light source.",
             ),
