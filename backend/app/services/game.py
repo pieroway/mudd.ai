@@ -17,13 +17,13 @@ from app.ai.narration import NARRATED_ACTIONS, NarrationRequest
 from app.ai.provider import AIProvider, AIProviderError
 from app.commands.parser import parse_command
 from app.db import get_session_factory
-from app.domain.player import Player
+from app.domain.player import DEFAULT_CARRYING_CAPACITY_KG, DEFAULT_HEALTH, Player
 from app.domain.client_state import ClientState
 from app.domain.room import Room, parse_room_number
 from app.domain.directions import resolve_direction
 from app.domain.help import format_help, role_help_groups
 from app.engine.executor import execute_command
-from app.engine.item_rules import ITEM_MUTATIONS
+from app.engine.item_rules import ITEM_MUTATIONS, carried_weight
 from app.repositories.game import GameRepository
 from app.repositories.world_proposals import WorldProposalRepository
 from app.services.ai_usage import reserve_attempt, usage_status
@@ -31,7 +31,7 @@ from app.services.ai_credits import grant_credits
 from app.models import AccountRecord, ItemRecord, PlayerRecord, RoomRecord
 from app.services.ai_preferences import configure_narration, narration_allowed
 from app.services.moderation import moderate
-from app.services.roles import role_command
+from app.services.roles import account_roles, role_command
 from app.repositories.npc import NPCRepository
 from app.services.npc import NPCService
 from app.services.world_generation import WorldGenerationService
@@ -405,6 +405,10 @@ class GameService:
 
         if command.get("action") == "who":
             return await self._who_result(command, active_player_ids, player_id, account_id)
+        if command.get("action") == "whoami":
+            if command.get("has_arguments"):
+                return {"success": False, "output": "Usage: /whoami"}
+            return await self._whoami_result(player_id, account_id)
 
         lock_items = command.get("action") in ITEM_MUTATIONS or command.get("action") in {
             "take",
@@ -541,6 +545,30 @@ class GameService:
                     persist_items=lock_items and result.get('success', False),
                 )
                 return result
+
+    async def _whoami_result(self, player_id: str, account_id: str | None) -> dict[str, Any]:
+        async with self.session_factory() as session:
+            repository = GameRepository(session)
+            record = await session.get(PlayerRecord, player_id)
+            if record is None:
+                return {"success": False, "output": "Your character is unavailable."}
+            world, player = await repository.load_world(record)
+            account = await session.get(AccountRecord, account_id) if account_id else None
+            roles = account_roles(account) if account and account.player_id == player_id else []
+            rooms: dict[str, Room] = world["rooms"]  # type: ignore[assignment]
+            room = rooms[player.current_room_id]
+            health = player.state.get("health", DEFAULT_HEALTH)
+            maximum_health = player.state.get("maximum_health", DEFAULT_HEALTH)
+            capacity = player.state.get("carrying_capacity_kg", DEFAULT_CARRYING_CAPACITY_KG)
+            weight = carried_weight(player, world)
+        return {"success": True, "output": "\n".join((
+            f"Character: {player.name}",
+            f"Roles: {', '.join(role.title() for role in roles) if roles else 'Player'}",
+            f"Room: {room.name} (#{room.number})",
+            f"Facing: {player.facing_direction}",
+            f"Health: {health}/{maximum_health}",
+            f"Carried weight: {weight:.2f}/{capacity:g} kg",
+        ))}
 
     async def _who_result(
         self, command: dict[str, Any], active_player_ids: list[str],

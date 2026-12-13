@@ -594,6 +594,43 @@ def test_telling_yourself_returns_a_random_playful_warning(game_client):
         assert tell_result["text"] in SELF_TALK_RESPONSES
 
 
+def test_whoami_shows_live_character_stats_and_roles(game_client):
+    game_client.admin_usernames.add("profileadmin")
+    with (
+        game_client.websocket_connect("/ws?username=ProfileAdmin") as admin,
+        game_client.websocket_connect("/ws?username=ProfilePlayer") as player,
+    ):
+        admin.receive_json()
+        state = player.receive_json()["state"]
+
+        def command(socket, text):
+            socket.send_text(text)
+            return socket.receive_json()
+
+        rejected = command(player, "/whoami ProfileAdmin")
+        assert not rejected["success"]
+        assert rejected["text"] == "Usage: /whoami"
+        profile = command(player, "/whoami")
+        room_number = state["map"]["rooms"][0]["number"]
+        assert profile["success"]
+        assert profile["metadata"]["command_source"] == "classic"
+        assert profile["text"].splitlines() == [
+            "Character: ProfilePlayer", "Roles: Player", f"Room: Town Square (#{room_number})",
+            "Facing: north", "Health: 100/100", "Carried weight: 0.00/40 kg",
+        ]
+        assert "Roles: Admin" in command(admin, "/whoami")["text"]
+        assert command(admin, "/role grant ProfilePlayer creator")["success"]
+        assert command(admin, "/role grant ProfilePlayer moderator")["success"]
+        assert command(admin, '/item spawn light_torch 1 "Profile test torch"')["success"]
+        assert command(player, "take Profile test torch")["success"]
+        changed = command(player, "/whoami")
+        assert "Roles: Moderator, Creator" in changed["text"]
+        assert "Carried weight: 0.00/40 kg" not in changed["text"]
+        assert changed["ai_usage"] == profile["ai_usage"]
+        assert command(admin, "/role revoke ProfilePlayer creator")["success"]
+        assert "Roles: Moderator\n" in command(player, "/whoami")["text"]
+
+
 def test_who_lists_only_connected_players_and_their_rooms(game_client):
     with game_client.websocket_connect("/ws?username=Robin") as robin:
         robin.receive_json()

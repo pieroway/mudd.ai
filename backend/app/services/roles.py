@@ -9,6 +9,12 @@ from app.models.auth import AccountRecord, RoleChangeRecord
 ROLE_FIELDS = {"admin": "is_admin", "moderator": "is_moderator", "creator": "is_creator"}
 
 
+def account_roles(account: AccountRecord) -> list[str]:
+    if account.is_god:
+        return ["god", *ROLE_FIELDS]
+    return [name for name, field in ROLE_FIELDS.items() if getattr(account, field)]
+
+
 async def bootstrap_god(factory: async_sessionmaker[AsyncSession]) -> None:
     async with factory() as session, session.begin():
         account = await session.scalar(select(AccountRecord).where(
@@ -39,8 +45,7 @@ async def change_role(
         if target is None:
             raise ValueError("Account not found.")
         if role is None:
-            roles = ["god", *ROLE_FIELDS] if target.is_god else [
-                name for name, field in ROLE_FIELDS.items() if getattr(target, field)]
+            roles = account_roles(target)
             return "Assigned roles: " + (", ".join(roles) if roles else "player") + "."
         if target.is_god:
             raise ValueError("The God account is protected.")

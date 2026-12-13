@@ -3,6 +3,7 @@
 from copy import deepcopy
 from uuid import uuid4
 from app.domain.directions import OPPOSITE
+from app.domain.player import DEFAULT_CARRYING_CAPACITY_KG, DEFAULT_HEALTH
 
 from app.domain.item_context import (
     describe,
@@ -82,7 +83,7 @@ def carry_error(item, player, world):
     if origin and origin.owned_by == player.id:
         return None
     if carried_weight(player, world) + total_weight(item, world["items"]) > player.state.get(
-        "carrying_capacity_kg", 40
+        "carrying_capacity_kg", DEFAULT_CARRYING_CAPACITY_KG
     ):
         return "That would exceed your carrying capacity."
     return None
@@ -644,8 +645,8 @@ def execute_item_command(command, player, world):
                 return result("Empty the object before consuming it.")
             if effect.get("effect") == "heal":
                 player.state["health"] = min(
-                    player.state.get("maximum_health", 100),
-                    player.state.get("health", 100) + effect.get("amount", 0),
+                    player.state.get("maximum_health", DEFAULT_HEALTH),
+                    player.state.get("health", DEFAULT_HEALTH) + effect.get("amount", 0),
                 )
             elif effect.get("effect") == "nourish":
                 player.state["nourishment"] = min(
@@ -848,7 +849,7 @@ def execute_item_command(command, player, world):
         source_root = root(source, items)
         if vessel_root.owned_by == player.id and source_root.owned_by != player.id:
             if carried_weight(player, world) + amount > player.state.get(
-                "carrying_capacity_kg", 40
+                "carrying_capacity_kg", DEFAULT_CARRYING_CAPACITY_KG
             ):
                 return result("That liquid would exceed your carrying capacity.")
         source_ancestors = set()

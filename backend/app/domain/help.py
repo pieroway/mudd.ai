@@ -43,6 +43,7 @@ _BASE_HELP: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
             ("look in <container>", "View the contents of an open container."),
             ("inventory / i", "List what you are carrying."),
             ("/who [page]", "List connected players and the roles you can see."),
+            ("/whoami", "Show your character's roles, location, health, and carried weight."),
         ),
     ),
     (

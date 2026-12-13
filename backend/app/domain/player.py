@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+DEFAULT_HEALTH = 100
+DEFAULT_CARRYING_CAPACITY_KG = 40
+
 
 @dataclass
 class Player:

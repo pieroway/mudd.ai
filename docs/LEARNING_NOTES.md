@@ -44,6 +44,10 @@ concept worth revisiting.
   replies, and updates from other players. Group teleport sends companions
   both an arrival notice and their updated room and map state.
   [WebSocket endpoint](../backend/app/api/websocket.py)
+- **Live character status.** The `/whoami` command reads the current account
+  and character on each request. Role changes appear without reconnecting,
+  and carried weight uses the same calculation as gameplay.
+  [Game commands](../backend/app/services/game.py)
 
 ## PostgreSQL and game architecture
 
