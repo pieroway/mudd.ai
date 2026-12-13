@@ -28,6 +28,11 @@ class GameRepository:
             player_id=player_id, room_id=room_id,
         ).on_conflict_do_nothing())
 
+    async def discovered_room_ids(self, player_id: str) -> set[str]:
+        return set(await self.session.scalars(select(PlayerDiscoveryRecord.room_id).where(
+            PlayerDiscoveryRecord.player_id == player_id
+        )))
+
     async def map_state(self, player_id: str, *, include_unvisited: bool = False) -> MapState:
         room_query = select(RoomRecord).order_by(RoomRecord.id)
         exit_query = select(ExitRecord).order_by(ExitRecord.room_id, ExitRecord.direction)

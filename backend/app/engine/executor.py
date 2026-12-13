@@ -4,6 +4,7 @@ from app.domain.help import format_help, player_help_groups
 from app.domain.item_context import find_item, visible, has_light
 from app.engine.item_rules import execute_item_command
 from app.engine.rail import execute_rail, rail_description
+from app.engine.teleport_orb import use_teleport_orb
 
 
 def _find_item(items, target, player=None, *, room_only=False, owned_only=False, container_id=None, world=None):
@@ -86,6 +87,15 @@ def execute_command(command, player, world):
     room = world['rooms'][player.current_room_id]
     if action == "rail":
         return execute_rail(command.get("arguments", []), player, world)
+    if action in {"use", "interact"}:
+        target = command.get("tool" if action == "interact" else "target")
+        orb = _find_item(world["items"], target, player, owned_only=True, world=world)
+        if orb is not None and orb.id in player.inventory and orb.has_capability("teleport"):
+            return use_teleport_orb(
+                player, world["rooms"], world.get("discovered_room_ids", set()),
+                orb.capabilities["teleport"]["level"],
+                command.get("target") if action == "interact" else None,
+            )
     if action in {"unlock", "pry"}:
         door_result = _door_command(command, player, world, room)
         if door_result is not None:

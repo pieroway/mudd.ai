@@ -65,6 +65,11 @@ concept worth revisiting.
   floors, and zoom. Viewing an unvisited room in the privileged map leaves the
   player's discovery history intact. [Map guide](MAP.md)
 
+- **Range on a room graph.** The teleport orb checks the shortest walkable
+  route by visiting neighboring rooms in order of distance. Stairs count as
+  connections, and a closed door can remove a route.
+  [Teleport orb rules](../backend/app/engine/teleport_orb.py)
+
 ## AI integration
 
 - **World descriptions and narration.** Approved world descriptions are saved

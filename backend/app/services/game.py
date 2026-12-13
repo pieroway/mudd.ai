@@ -408,6 +408,8 @@ class GameService:
                         facing_direction=record.facing_direction,
                         state=dict(record.state_data),
                     )
+                if command.get("action") == "interact":
+                    world["discovered_room_ids"] = await repository.discovered_room_ids(player_id)
                 result: dict[str, Any] = execute_command(command, player, world)
                 if result.get('success') and lock_items:
                     from app.domain.item_dependencies import validate_world_dependencies

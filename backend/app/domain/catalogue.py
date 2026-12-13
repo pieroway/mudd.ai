@@ -398,6 +398,19 @@ def build_catalogue() -> ItemTemplateRegistry:
                     }
                 )
             )
+    for level in range(1, 101):
+        reach = "any unrestricted room" if level == 100 else f"up to {level + 1} walkable exits"
+        templates.append(ItemTemplate.model_validate({
+            "template_id": f"teleport_orb_{level}",
+            "name": f"level {level} teleport orb",
+            "aliases": ["teleport orb"],
+            "categories": ["magic"],
+            "description": {"short": f"a level {level} teleport orb",
+                            "examine": f"This level {level} teleport orb reaches {reach}."},
+            "material": "crystal",
+            "physical": {"weight_kg": 1, "size": "small", "portable": True},
+            "capabilities": {"takeable": {}, "droppable": {}, "usable": {}, "teleport": {"level": level}},
+        }))
     return ItemTemplateRegistry(templates)
 
 

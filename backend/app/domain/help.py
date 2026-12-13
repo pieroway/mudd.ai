@@ -165,6 +165,7 @@ _ADMIN_HELP: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
             ("/world approve <id>", "Publish a proposal."),
             ("/world reject <id>", "Reject a proposal."),
             ("/world rename <name>", "Rename the current room."),
+            ("/world restrict-teleport on / off", "Allow or block teleport orbs in the current room."),
             (
                 "/world describe <description>",
                 "Replace the current room description.",

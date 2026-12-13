@@ -193,3 +193,16 @@ stay intact.
 Other players in the room receive a notice and refreshed room/map state. Players
 elsewhere see the updated name on their next state refresh. Existing proposals
 whose source/world fingerprint changed must be generated again before approval.
+
+## Teleport orb restrictions
+
+God, admins, and creators can run `/world restrict-teleport on` in a room
+to block incoming Teleport Orb travel at all levels. Use
+`/world restrict-teleport off` to lift the restriction.
+
+Staff can place a fixed-level orb with `/item spawn teleport_orb_1` through
+`/item spawn teleport_orb_100`. A player carrying one can use
+`use level 1 teleport orb on Old Cedar Grove`. Levels 1–99 reach visited
+rooms within the orb's level plus one walkable exits, including stairs.
+Level 100 reaches any unrestricted room by name or ID, including unvisited
+rooms. Successful use keeps the orb in inventory.

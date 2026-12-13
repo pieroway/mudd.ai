@@ -43,6 +43,7 @@ CAPABILITY_NAMES = frozenset(
         "searchable",
         "sittable",
         "stackable",
+        "teleport",
         "surface",
         "switchable",
         "takeable",
@@ -122,6 +123,10 @@ class ItemTemplate(TemplateModel):
                    'maximum_quantity', 'maximum_occupants', 'charges'}
         import math
         for capability, config in self.capabilities.items():
+            if capability == "teleport":
+                level = config.get("level")
+                if not isinstance(level, int) or isinstance(level, bool) or not 1 <= level <= 100:
+                    raise ValueError("Teleport orb levels must be integers from 1 to 100")
             for key, value in config.items():
                 if key in numeric and (not isinstance(value, (int, float)) or isinstance(value, bool)
                                        or not math.isfinite(value) or value < 0):

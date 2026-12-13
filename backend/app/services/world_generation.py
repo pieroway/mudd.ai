@@ -29,6 +29,7 @@ WORLD_HELP = (
     "/world proposals\n/world preview <proposal-id>\n"
     "/world approve <proposal-id>\n/world reject <proposal-id>"
     "\n/world rename <new name> (up to 100 characters)"
+    "\n/world restrict-teleport on|off (current room)"
     "\n/world describe <description> (up to five sentences, 2000 characters)"
 )
 
@@ -126,6 +127,20 @@ class WorldGenerationService:
                 if player is None or not await authorization_check():
                     return result("World deletion requires admin access." if admin_only
                                   else "The /world command requires creator or admin access.")
+                if arguments[:1] == ["restrict-teleport"]:
+                    if len(arguments) != 2 or arguments[1] not in {"on", "off"}:
+                        return result("Usage: /world restrict-teleport on|off")
+                    await repo.lock_world()
+                    room = await session.get(RoomRecord, player.current_room_id)
+                    if room is None or not await authorization_check():
+                        return result("The room or editing session is no longer available.")
+                    conditions = dict(room.conditions)
+                    if arguments[1] == "on":
+                        conditions["teleport_restricted"] = True
+                    else:
+                        conditions.pop("teleport_restricted", None)
+                    room.conditions = conditions
+                    return result(f"Teleport orb restriction is {arguments[1]} for this room.", True)
                 if arguments[:1] == ['delete']:
                     if len(arguments) != 2 or arguments[1] not in DIRECTIONS:
                         return result('Usage: /world delete <direction>')
