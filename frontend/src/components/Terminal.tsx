@@ -286,7 +286,8 @@ export default function Terminal({ username, onSignOut }: TerminalProps) {
           {mapVisible && (mazeMap && connected
             ? <MazeMapPanel roomId={state?.room_id} onBack={() => setMazeMap(false)} />
             : <MapPanel state={state} connected={connected} expanded={mapExpanded}
-              onExpand={() => setMapExpanded(value => !value)} />)}
+              onExpand={() => setMapExpanded(value => !value)}
+              onTeleport={target => handleCommand(`/teleport ${target}`)} />)}
           {inventoryVisible && <InventoryPanel state={state} connected={connected} />}
         </div>}
       </div>

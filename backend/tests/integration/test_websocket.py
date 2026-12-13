@@ -162,9 +162,13 @@ def test_role_help_and_live_moderation(game_client):
         game_client.websocket_connect("/ws?username=RoleUser") as user,
         game_client.websocket_connect("/ws?username=RoleTarget") as target,
     ):
-        assert admin.receive_json()["state"]["can_view_all_map_levels"] is True
+        state = admin.receive_json()["state"]
+        assert state["can_view_all_map_levels"] is True
+        assert state["can_teleport_from_map"] is True
         for socket in (user, target):
-            assert socket.receive_json()["state"]["can_view_all_map_levels"] is False
+            state = socket.receive_json()["state"]
+            assert state["can_view_all_map_levels"] is False
+            assert state["can_teleport_from_map"] is False
 
         def command(socket, message):
             socket.send_text(message)
@@ -175,6 +179,7 @@ def test_role_help_and_live_moderation(game_client):
         assert command(admin, "/role grant RoleUser creator")["success"]
         creator_help = command(user, "help")
         assert creator_help["state"]["can_view_all_map_levels"] is True
+        assert creator_help["state"]["can_teleport_from_map"] is False
         help_text = creator_help["text"]
         assert "/world generate" in help_text and "/item catalogue" in help_text
         for denied in ("/world delete", "/mod warn", "/role grant", "/ai credits"):

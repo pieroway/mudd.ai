@@ -90,6 +90,7 @@ class GameRepository:
                              if item.room_id == player.current_room_id and visible(item, player, world)],
             map=await self.map_state(player_id),
             can_view_all_map_levels=account is not None and (account.is_god or account.can_create),
+            can_teleport_from_map=account is not None and (account.is_god or account.is_admin),
         )
 
     async def get_or_create_player(self, username: str, normalized_username: str) -> PlayerRecord:

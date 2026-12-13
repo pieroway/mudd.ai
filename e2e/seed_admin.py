@@ -45,7 +45,7 @@ async def main():
     if settings.app_env != "test" or "@postgres_e2e:5432/muddb_e2e" not in settings.database_url:
         raise RuntimeError("This fixture requires the isolated E2E database.")
     try:
-        for username in ("NarrationAdmin", "CreditAdmin", "WorldAdmin", "NeighborhoodAdmin"):
+        for username in ("NarrationAdmin", "CreditAdmin", "WorldAdmin", "NeighborhoodAdmin", "MapTeleportAdmin"):
             await register_account(username, "A long test-only passphrase1!")
             await set_admin(get_session_factory(), username, True)
         await seed_map()

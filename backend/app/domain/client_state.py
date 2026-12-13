@@ -47,3 +47,4 @@ class ClientState(BaseModel):
     visible_objects: list[InventoryEntry] = Field(default_factory=list)
     map: MapState
     can_view_all_map_levels: bool = False
+    can_teleport_from_map: bool = False

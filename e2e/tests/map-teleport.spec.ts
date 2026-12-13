@@ -1,0 +1,26 @@
+import { expect, test } from '@playwright/test'
+
+test('admin teleports to a room from the standard map context menu', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('username-input').fill('MapTeleportAdmin')
+  await page.getByTestId('password-input').fill('A long test-only passphrase1!')
+  await page.getByTestId('login-button').click()
+  const panel = page.getByTestId('map-panel')
+  await expect(panel.getByRole('button', { name: 'Town Square, you are here' })).toBeVisible()
+  await panel.getByRole('button', { name: 'Maximize map' }).click()
+  await panel.getByRole('button', { name: 'All levels · All rooms' }).click()
+  await panel.getByRole('button', { name: 'Fit map' }).click()
+  const forest = panel.getByRole('button', { name: 'Forest', exact: true })
+  const menu = panel.getByRole('menu', { name: 'Forest' })
+  await forest.click({ button: 'right' })
+  await expect(menu.getByRole('menuitem', { name: 'Teleport here' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect(forest).toBeFocused()
+
+  await forest.click({ button: 'right' })
+  await menu.getByRole('menuitem', { name: 'Teleport here' }).click()
+  await expect(page.getByTestId('current-room')).toHaveText('Forest')
+  await expect(page.getByTestId('transcript')).toContainText('You teleport to Forest.')
+  await expect(menu).toBeHidden()
+})

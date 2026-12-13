@@ -81,6 +81,8 @@
 .map-panel button:disabled { opacity: 0.45; cursor: default; }
 .map-panel button:focus-visible { outline: 2px solid var(--accent-color); }
 .map-canvas { position: relative; flex: 1; min-height: 100px; display: flex; flex-direction: column; }
+.map-room-menu { position: absolute; z-index: 2; white-space: nowrap; }
+.map-room-menu button:focus-visible { outline: 2px solid var(--accent-color, currentColor); outline-offset: -2px; }
 .map-level-indicator { position: absolute; top: 0.5rem; right: 0.5rem; display: flex; align-items: center;
   gap: 0.5rem; padding-left: calc(0.5rem * var(--ui-spacing)); background: var(--bg-dark); font-size: 0.75rem; }
 .map-viewport { width: 100%; flex: 1; min-height: 100px; border: 1px solid var(--border-color); background: var(--bg-dark); touch-action: none; cursor: grab; }

@@ -25,8 +25,9 @@ export function isMapState(value: unknown): value is MapState {
     && typeof edge.direction === 'string' && ids.has(edge.room_id) && ids.has(edge.destination_room_id))
 }
 
-export default function MapPanel({ state, connected, expanded, onExpand }: {
+export default function MapPanel({ state, connected, expanded, onExpand, onTeleport }: {
   state?: ClientState; connected: boolean; expanded: boolean; onExpand: () => void
+  onTeleport?: (target: string) => void
 }) {
   const [fullPage, setFullPage] = useState(false)
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -103,6 +104,28 @@ export default function MapPanel({ state, connected, expanded, onExpand }: {
   useEffect(() => { setBrowsedDepth(0) }, [roomId])
   const viewportRef = useRef<SVGSVGElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const menuRoomRef = useRef<SVGGElement>()
+  const [roomMenu, setRoomMenu] = useState<{ room: MapState['rooms'][number]; position: Point }>()
+  const canTeleport = connected && state?.can_teleport_from_map === true && onTeleport !== undefined
+  useEffect(() => { setRoomMenu(undefined) }, [canTeleport, fullPage, roomId])
+  useEffect(() => {
+    if (!roomMenu || !canTeleport) return
+    menuRef.current?.querySelector('button')?.focus()
+    const dismiss = (event: PointerEvent) => {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) {
+        setRoomMenu(undefined)
+      }
+    }
+    document.addEventListener('pointerdown', dismiss, true)
+    return () => document.removeEventListener('pointerdown', dismiss, true)
+  }, [roomMenu, canTeleport])
+  const openRoomMenu = (room: MapState['rooms'][number], anchor: SVGGElement, x: number, y: number) => {
+    const bounds = canvasRef.current?.getBoundingClientRect()
+    if (!bounds) return
+    menuRoomRef.current = anchor
+    setRoomMenu({ room, position: { x: x - bounds.left, y: y - bounds.top } })
+  }
   const [viewport, setViewport] = useState({ width: 400, height: 280 })
   const ready = connected && !!map
   useFloorTransition(viewportRef, ready ? state?.room_id : undefined, map)
@@ -179,6 +202,7 @@ export default function MapPanel({ state, connected, expanded, onExpand }: {
     const wheel = (event: WheelEvent) => {
       if (!event.deltaY) return
       event.preventDefault()
+      setRoomMenu(undefined)
       const up = event.deltaY < 0
       if (!event.ctrlKey) {
         zoomBy(up ? 1.25 : 1 / 1.25)
@@ -244,8 +268,18 @@ export default function MapPanel({ state, connected, expanded, onExpand }: {
           transform={`translate(${point.x}, ${point.y})`}
           onMouseEnter={() => setHovered(room.id)} onMouseLeave={() => setHovered(undefined)}
           onFocus={() => setHovered(room.id)} onBlur={() => setHovered(undefined)}
+          aria-haspopup={canTeleport ? 'menu' : undefined}
+          onContextMenu={canTeleport ? event => {
+            event.preventDefault()
+            openRoomMenu(room, event.currentTarget, event.clientX, event.clientY)
+          } : undefined}
           onClick={() => setSelected(room.id)} onKeyDown={event => {
             if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(room.id) }
+            if (canTeleport && (event.key === 'ContextMenu' || event.shiftKey && event.key === 'F10')) {
+              event.preventDefault()
+              const bounds = event.currentTarget.getBoundingClientRect()
+              openRoomMenu(room, event.currentTarget, bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
+            }
           }}>
           <title>{room.name}{here ? ' — You are here' : ''}{exits.length ? ` — ${exits.join(' and ')} exits` : ''}</title>
           <rect className="map-room-box" x={-ROOM_WIDTH / 2} y={-ROOM_HEIGHT / 2}
@@ -343,6 +377,25 @@ export default function MapPanel({ state, connected, expanded, onExpand }: {
               {[...displayed].sort((a, b) => Math.abs(b.depth - activeDepth) - Math.abs(a.depth - activeDepth)).map(renderLevel)}
 
             </svg>
+            {canTeleport && roomMenu && <div ref={menuRef} className="map-room-menu"
+              role="menu" aria-label={roomMenu.room.name}
+              style={{ left: roomMenu.position.x, top: roomMenu.position.y,
+                transform: `translate(${roomMenu.position.x > viewport.width / 2 ? '-100%' : '0'}, ${roomMenu.position.y > viewport.height / 2 ? '-100%' : '0'})` }}
+              onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setRoomMenu(undefined) }}
+              onKeyDown={event => {
+                if (event.key !== 'Escape') return
+                event.preventDefault()
+                event.stopPropagation()
+                setRoomMenu(undefined)
+                menuRoomRef.current?.focus()
+              }}>
+              <button type="button" role="menuitem" onClick={() => {
+                const { id, number } = roomMenu.room
+                setRoomMenu(undefined)
+                menuRoomRef.current?.focus()
+                onTeleport?.(number === undefined ? id : `#${number}`)
+              }}>Teleport here</button>
+            </div>}
             {activeDepth !== 0 && <div className="map-level-indicator">
               <span role="status">Viewing level {activeDepth > 0 ? '+' : ''}{activeDepth}</span>
               <button type="button" aria-label="Reset to my level" title="Reset to my level"
